@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Generic, List, Optional, TypeVar
+from typing import Any, Generic, List, Literal, Optional, TypeVar
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from .models import LoginEvent, RegressionCase, Run, SpanModel, TestResult
 
@@ -245,11 +245,17 @@ class RegisterResultRequest(BaseModel):
     """Body of `POST /v1/regression-cases/{case_id}/results`."""
 
     agent_version: Optional[str] = None
-    trials: int
-    passes: int
-    verdict: str
+    trials: int = Field(ge=0)
+    passes: int = Field(ge=0)
+    verdict: Literal["pass", "warn", "fail", "insufficient_evidence"]
     details: List[TestResultTrialOut] = []
     execution_id: Optional[str] = Field(default=None, max_length=128)
+
+    @model_validator(mode="after")
+    def _passes_within_trials(self) -> "RegisterResultRequest":
+        if self.passes > self.trials:
+            raise ValueError("passes cannot be greater than trials")
+        return self
 
 
 class TestResultOut(BaseModel):
